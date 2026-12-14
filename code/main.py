@@ -1,5 +1,6 @@
 """Offline baseline for the December campaign dataset."""
 import csv
+from experiments import propose, wilson
 from decimal import Decimal
 import json
 import re
@@ -16,7 +17,7 @@ def connect():
     db = sqlite3.connect(":memory:", uri=True)
     db.row_factory = sqlite3.Row
     for i, name in enumerate(("ads", "case_scopes", "delivery_report", "outcome_reports",
-                              "secondary_reports", "ad_limits", "ab_tests")):
+                              "secondary_reports", "ad_limits", "ab_tests", "video_segment_metrics")):
         db.execute(f"ATTACH ? AS db{i}", ((DATA / (name+".sqlite")).as_uri()+"?mode=ro",))
     return db
 
@@ -47,6 +48,7 @@ def decide(db, r, brief):
     block = "No partial blocks" in r["question"] or "full-budget alternatives" in r["question"]
     metrics, candidates, allocations, reasons = [], [], [], []
     tests = defaultdict(list)
+    windows = []
     room = {}
     rows = db.execute("""SELECT * FROM case_scopes JOIN delivery_report USING(scope_id)
         JOIN ads USING(ad_id) WHERE case_id=? AND campaign_id=? AND eligible=1
@@ -71,6 +73,8 @@ def decide(db, r, brief):
         if out:
             refs[out["report_id"]] = f'{did}: {n} {r["success_event"]} ({ps})'
         if sec:
+            if sec["window_days"]:
+                windows.append(sec["window_days"])
             refs[sec["report_id"]] = f'{did}: {sec["metric"]} {sec["numerator"]}/{sec["denominator"]} ({ss})'
         limit = db.execute("""SELECT * FROM ad_limits WHERE scope_id=? AND ad_id=?
             AND effective_on<=? AND reported_on<=? ORDER BY effective_on DESC,
@@ -110,7 +114,8 @@ def decide(db, r, brief):
             primary=dict(name=goal, value=primary, status="projected" if block and primary is not None else ps,
                          unit="count" if goal=="max_confirmed_outcomes" else "USD"),
             secondary=dict(name=r["secondary_metric"], value=rate, status=ss,
-                           operator=op, limit=threshold, unit="percent", meets_limit=passed)))
+                           operator=op, limit=threshold, unit="percent", meets_limit=passed,
+                           interval_95=wilson(sec["numerator"], sec["denominator"]) if rate is not None else None)))
         if ps == ss == "confirmed":
             for a in db.execute("SELECT * FROM ab_tests WHERE delivery_id=? AND reported_on<=?", (did, cutoff)):
                 tests[a["comparison_id"]].append((a, f"{ad}: {primary:.2f}, {rate:.2f}% ({'pass' if passed else 'fail'})"))
@@ -143,15 +148,19 @@ def decide(db, r, brief):
         room[sid] = round(room[sid]-amount, 2)
         allocations.append(dict(**key, allocation_usd=amount))
         reasons.append(f'{d["region"]} {ad}: ${amount:g} based on {goal} {primary:.2f} and {rate:.2f}% {op} {threshold:g}%.')
-        if not creative and d["cta"] and re.search(r'\b(test|edit|creative change)\b', r["question"], re.I):
-            refs[ad] = f'Current CTA: {d["cta"]}'
-            creative.append(dict(ad_variant_id=ad, element="CTA", reference=d["cta"],
-                proposed_change="Test moving the existing CTA to the first line.",
-                reason="Check whether earlier visibility improves qualifying outcomes.", source_id=ad))
-            comparisons.append(dict(status="proposed", comparison_id=None,
-                arms=["Current CTA position", "CTA first"], varied=["CTA position"],
-                held_fixed=[sid, "audience", "offer", "copy wording", "spend", "media"],
-                decision_rule=f'Randomize equally. Require {"lower" if goal=="cost_per_outcome" else "higher"} {goal} and {r["secondary_metric"]} {op} {threshold:g}% after settlement.'))
+        if not creative and re.search(r"\b(test|edit|creative change|A/B|experiment)\b", r["question"], re.I):
+            rec, proposal = propose(r, d, left, windows, brief)
+            refs[ad] = rec["reference"]
+            creative.append(rec)
+            comparisons.append(proposal)
+    if creative:
+        # Price the test only after every rollout has consumed its budget.
+        proposal["available_usd"] = min(left, proposal["available_usd"])
+        price = proposal["estimated_cost_usd"]
+        if price is not None:
+            proposal["affordable"] = price <= proposal["available_usd"]
+            reasons.append(f'Two-arm test costs ${price:g}. Budget check: {proposal["affordable"]}. '
+                           f'Readout by deadline under stated assumptions: {proposal["within_deadline"]}.')
     if left:
         reasons.append(f'Hold ${left:g} pending further approval or evidence.')
     return [case, allocations, left, metrics, creative, comparisons,
