@@ -1,0 +1,12 @@
+/dataset/
+/output.csv
+/sample_output.csv
+/log.txt
+/code.zip
+/code/evaluation/*.md
+/code/evaluation/traces/
+__pycache__/
+*.pyc
+/dashboard.html
+/recommendations.csv
+.env
