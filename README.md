@@ -1,5 +1,11 @@
 # AI Marketing Analyst
 
+## December challenge planner
+
+[Run the SQLite planner and evaluator](code/README.md) for 500 requests across 30 campaigns. The offline baseline matched the ad, placement and dollar split on all 37 published examples. The 500 scored requests passed local structural checks. Official accuracy is unknown. The supplied dataset is required separately.
+
+## Synthetic demo
+
 Which ads and markets should receive the next marketing budget? This first version uses Python and SQLite to rank ads, apply campaign limits and explain each allocation. It runs locally without API keys. Recommendations are rule-based. No trained model or LLM is connected yet.
 
 ## Run the demo
@@ -47,4 +53,4 @@ These thresholds are demonstration assumptions. Historical ROAS can favor small 
 
 ## Next steps
 
-Map the original hackathon files to the input schema, backtest against equal allocation and add an optional AI brief and creative review grounded in the computed metrics.
+Extend the challenge planner with creative analysis, backtest against equal allocation and add an optional AI brief and creative review grounded in the computed metrics.
