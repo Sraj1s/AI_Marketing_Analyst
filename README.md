@@ -1,31 +1,27 @@
 # AI Marketing Analyst
 
-## December challenge planner
+A Python and SQLite decision-support project for allocating advertising budgets across markets. It answers three questions. Which placements qualify? How much should each receive? What evidence would justify changing that decision?
 
-[Run the SQLite planner and evaluator](code/README.md) for 500 requests across 30 campaigns. The offline baseline matched the ad, placement and dollar split on all 37 published examples. The 500 scored requests passed local structural checks. Official accuracy is unknown. The supplied dataset is required separately.
+**Campaign Studio** lets analysts search 500 historical scenarios from 30 campaigns, inspect source records, compare forecasts, review A/B tests and download individual decisions as JSON. No ad platform is connected. All amounts describe simulated decisions.
 
-## Synthetic demo
+## Findings
 
-Which ads and markets should receive the next marketing budget? This first version uses Python and SQLite to rank ads, apply campaign limits and explain each allocation. It runs locally without API keys. Recommendations are rule-based. No trained model or LLM is connected yet.
+- The planner matched the ad, placement and amount in **37 of 37** published examples. The 500 additional plans passed local checks for budget, scope, dates and recorded metric limits. Official scoring is unknown.
+- In a rolling evaluation on **807 observations**, the campaign and event median had lower mean absolute error than ridge regression, **6.108 vs 6.286** qualifying outcomes per $100. Both appear in the dashboard. Budget rules remain independent of those estimates.
+- All 14 requests with explicit per-arm pricing received cost checks against the remaining rollout balance. Separate experiments do not reduce the rollout budget.
+- The creative pipeline processed **60 images and 28 videos**. It measures color, brightness, contrast and frame changes and links reported retention to delivery IDs.
 
-## Run the demo
+## Try the standalone demo
 
-Use Python 3.10+ from the repository directory.
+No dataset or package installation is required for this smaller synthetic example. Use Python 3.10 or later.
 
 ```sh
 python3 analyst.py
 python3 dashboard.py
-open dashboard.html
-python3 -m unittest
+python3 -m unittest test_analyst
 ```
 
-On Windows or Linux, open dashboard.html in a browser instead of using the macOS open command. Search filters the decision table only. The market totals always show the full plan.
-
-The seeded synthetic example has 30 campaigns, three markets and two creatives per market. With $25,000 available, $20,461 is allocated and $4,539 stays in reserve. These are simulated decisions, not observed business outcomes.
-
-## Analyze your own data
-
-Supply a UTF-8 CSV with this exact header and one row per campaign, market and ad for a common historical period. Use whole dollars and integer counts. Repeat the same future spending cap across all rows of a campaign.
+Open dashboard.html. The demo covers 180 ad and market combinations. Its simple return-on-ad-spend policy is separate from the challenge planner. For custom CSV input use the header below with integer counts and whole dollars. Repeat the same campaign cap across all its rows.
 
 ```csv
 campaign,market,ad,spend,revenue,impressions,clicks,orders,cap
@@ -38,19 +34,25 @@ python3 analyst.py --input campaigns.csv --budget 10000 --target 2.5 --output pl
 python3 dashboard.py plan.csv
 ```
 
-Each run replaces the specified report and dashboard generation replaces dashboard.html. Keep input and output filenames distinct. Keep private campaign records out of Git.
+## Reproduce Campaign Studio
 
-## Decision rules
+Use Python 3.12 and FFmpeg on your PATH. Copy the original December HackerRank Orchestrate dataset directory beside code/. The archive, generated HTML and review files are excluded from version control.
 
-SQLite calculates return on ad spend (revenue / spend), click-through rate (100 × clicks / impressions) and cost per acquisition (spend / orders). Undefined ratios are blank.
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python code/evaluation/main.py
+python -m unittest discover -s code
+python code/agents.py
+```
 
-1. Require positive spend, at least 10 orders and ROAS at or above the target (default 2×).
-2. Rank by historical ROAS, breaking ties by order count and IDs.
-3. Fund each eligible row up to the smallest of historical spend, remaining campaign cap and remaining budget. Retain any excess.
-4. Suggest a headline test below 1% CTR or an offer test otherwise. Compare against the original creative with a randomized split.
+Open studio.html locally. The last command builds the dashboard and four review records per request. For an optional language-model review, start Ollama with an installed local model and run the following command.
 
-These thresholds are demonstration assumptions. Historical ROAS can favor small samples and does not estimate incremental profit. Before using real budgets, account for margins, validate on a later period and test against a baseline.
+```sh
+python code/agents.py --case case_71 --model llama3.2:3b
+```
 
-## Next steps
+The model receives the brief, performance evidence, creative measurements and allocation audit in sequence. Its commentary stays in reviews/ and cannot modify spending. The published benchmark used no language-model calls. The model interface was tested with simulated responses.
 
-Extend the challenge planner with creative analysis, backtest against equal allocation and add an optional AI brief and creative review grounded in the computed metrics.
+[Read the methods, limitations and output guide](code/README.md)
