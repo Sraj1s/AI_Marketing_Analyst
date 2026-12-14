@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campaign Studio · Marketing analytics</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,sans-serif;background:#f4f6fa;color:#17233c;--blue:#324fd7;--muted:#576882}
+header,.flex,nav,.item,.row{display:flex;align-items:center;gap:12px}header{background:#142441;color:white;padding:17px 4%;justify-content:space-between}header strong{font-size:18px;letter-spacing:-.5px}header span{color:#cad7f4;font-size:12px}
+main{max-width:1440px;margin:26px auto;padding:0 4%}h1,h2,h3,p{margin:0}h1{font-size:29px;letter-spacing:-1px}h2{font-size:21px;letter-spacing:-.6px}h3{font-size:15px}small,.muted{color:var(--muted)}small{font-size:12px}button,input,select{font:inherit;padding:9px 13px;background:white;border:1px solid #d7dfed;border-radius:8px;color:inherit;min-width:0}button,select,summary{cursor:pointer}button:hover{background:#eff3ff}button:focus-visible{outline:3px solid #7297ed}.flex{justify-content:space-between;flex-wrap:wrap}.primary{background:var(--blue);color:white;border:none}.primary:hover{background:#203da7}
+.grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:19px;margin-top:21px}aside,article,.card{background:white;border:1px solid #dde4ef;border-radius:14px}aside{align-self:start;overflow:hidden}.filters{display:grid;gap:9px;padding:15px}#list{overflow:auto;max-height:680px}.item{justify-content:space-between;width:100%;border-radius:0;border:0;border-top:1px solid #edf0f6;padding:14px 16px;text-align:left}.item.on{background:#edf1ff;box-shadow:inset 4px 0 #3658dc}.item b{display:block}.item>span:last-child{text-align:right}article{padding:23px;min-width:0}.tag{background:#eef2ff;color:#354ec7;padding:4px 9px;font-size:12px;border-radius:6px}.green{color:#007459}.amber{color:#995900}.red{color:#b02e3f}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}.card{padding:15px;background:#f8faff;border-radius:10px}.number{font-size:26px;font-weight:650;letter-spacing:-1px}.bar{display:flex;height:11px;border-radius:5px;overflow:hidden;background:#e4e9f1;margin:9px 0 14px}.row{flex-wrap:wrap;gap:9px 18px;font-size:13px}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+nav{margin:22px 0 18px;border-bottom:1px solid #dde3ee;overflow:auto;gap:17px}nav button{padding:10px 0;border:0;border-bottom:3px solid transparent;border-radius:0;white-space:nowrap;color:var(--muted)}nav button.on{color:var(--blue);border-color:currentColor;font-weight:650}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px;text-align:left}td,th{padding:12px 9px;border-bottom:1px solid #e6eaf1;vertical-align:top}th{color:var(--muted);background:#f7f9fc;font-weight:500}td small{display:block}#body p,details,.block{margin:12px 0}summary{font-weight:600;color:#30449e}.block{padding:15px;border:1px solid #dfe6f1;border-radius:9px;overflow-wrap:anywhere}.notice{padding:13px 15px;background:#ecf6f6;border-left:3px solid #13847d;border-radius:4px;margin:15px 0}pre{white-space:pre-wrap;font:inherit}footer{margin:18px 0;color:var(--muted);font-size:12px}.meter{background:#e7edff;border-radius:4px;height:7px;margin-top:6px}.meter i{display:block;background:#5873ec;border-radius:4px;height:100%}
+@media(max-width:850px){.grid{grid-template-columns:1fr}#list{max-height:155px}.filters{grid-template-columns:1fr 1fr}.filters input,.filters small{grid-column:1/-1}article{padding:15px}.cards{gap:6px}.card{padding:10px}.number{font-size:21px}header span{display:none}h1{font-size:24px}nav{gap:14px}.grid>*{min-width:0}}
+</style>
+<header><div class="row"><svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#526ff2"/><path d="M7 23V16M15 23V10M23 23V6" stroke="#fff" stroke-width="4"/></svg><strong>Campaign Studio</strong></div><span>Marketing analytics &nbsp; / &nbsp; December 2026 challenge</span></header>
+<main><div class="flex"><div><h1>Budget decisions</h1><p class="muted" id="stats"></p></div><button class="primary" id="export">Download decision ↓</button></div>
+<div class="grid"><aside><div class="filters"><input type="search" id="search" aria-label="Search requests" placeholder="Search brand, case or market"><select id="brand" aria-label="Campaign"></select><select id="mode" aria-label="Decision type"><option>All decisions</option><option>Fully allocated</option><option>Some held</option><option>All held</option><option>Priced test</option><option>Completed comparison</option></select><small id="count"></small></div><div id="list"></div></aside>
+<article id="panel"></article></div><footer>Independent scenarios · USD · Historical simulation only. Each decision uses its own evidence cutoff. Budgets should not be added across requests.</footer></main>
+<script>
+const data=__DATA__;
+const $=s=>document.getElementById(s), esc=v=>String(v??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'), human=s=>esc(s).replaceAll('_',' '), money=n=>n==null?'—':'$'+Number(n.toFixed(2)).toLocaleString('en-US'), fmt=n=>n==null?'—':Number(n.toFixed(2)), yes=b=>b==null?'Unknown':b?'Yes':'No';
+const colors=['#3d58dc','#0e998f','#8e63ce','#df8b29','#516780'], tabs=['Decision','Forecast','Creative','A/B tests','Evidence'];
+let current=data.cases.find(c=>c.id==='case_71')||data.cases[0], tab=0, filtered=[];
+const brands=[...new Set(data.cases.map(c=>c.brand))].sort();
+$('brand').innerHTML='<option value="">All campaigns</option>'+brands.map(b=>'<option>'+esc(b)+'</option>').join('');
+$('stats').textContent=data.cases.length+' requests across '+brands.length+' campaigns · '+data.assets+' media files analyzed';
+function filter(){
+ let term=$('search').value.trim().toLowerCase(), i=$('mode').selectedIndex;
+ filtered=data.cases.filter(c=>(!$('brand').value||c.brand===$('brand').value)&&
+ [c.id,c.brand,c.question,...c.metrics.map(m=>m.region)].join(' ').toLowerCase().includes(term)&&
+ [true,!c.left,c.left>0&&c.left<c.budget,c.left===c.budget,c.tests.some(t=>t.estimated_cost_usd!=null),c.tests.some(t=>t.status==='analyzed')][i]);
+ if(!filtered.includes(current))current=filtered[0];
+ $('count').textContent=filtered.length+' matching requests';
+ $('list').innerHTML=filtered.map((c,j)=>'<button class="item" data-i="'+j+'"><span><b>'+esc(c.brand)+'</b><small>'+human(c.id)+' · '+esc(c.date.slice(5))+'</small></span><span><b>'+money(c.budget-c.left)+'</b><small>'+(c.left?money(c.left)+' held':'Fully allocated')+'</small></span></button>').join('');
+ render();
+ let active=$('list').querySelector('.on');if(active)$('list').scrollTop=active.offsetTop-$('list').firstChild.offsetTop;
+}
+for(let id of ['search','brand','mode'])$(id).oninput=filter;
+$('list').onclick=e=>{let b=e.target.closest('button');if(b){current=filtered[b.dataset.i];render()}};
+const card=(label,v)=>'<div class="card"><small>'+label+'</small><div class="number">'+v+'</div></div>';
+function render(){
+ let c=current;
+ $('export').disabled=!c;
+ document.querySelectorAll('.item').forEach(b=>b.classList.toggle('on',filtered[b.dataset.i]===c));
+ if(!c){$('panel').innerHTML='<h2>No matching requests</h2><p>Try another search or clear the filters.</p><button id="reset">Clear filters</button>';$('reset').onclick=()=>{$('search').value=$('brand').value='';$('mode').selectedIndex=0;filter()};return}
+ let parts=c.plan.map(p=>[p.ad_variant_id+' · '+c.metrics.find(m=>m.scope.scope_id===p.scope.scope_id).region,p.allocation_usd]);if(c.left)parts.push(['Held',c.left]);
+ let color=i=>parts[i][0]==='Held'?'#d7deeb':colors[i%5];
+ $('panel').innerHTML='<div class="flex"><div class="row"><h2>'+esc(c.brand)+'</h2><span class="tag">'+human(c.id)+'</span></div><small>As of '+esc(c.date)+' · Due '+esc(c.deadline)+'</small></div><p class="muted">'+human(c.goal)+' · '+human(c.event)+'</p><div class="cards">'+card('Budget',money(c.budget))+card('Allocated',money(c.budget-c.left))+card('Held',money(c.left))+'</div><h3>Placement split</h3><div class="bar">'+parts.map((p,i)=>'<i style="width:'+100*p[1]/c.budget+'%;background:'+color(i)+'"></i>').join('')+'</div><div class="row">'+parts.map((p,i)=>'<span><i class="dot" style="background:'+color(i)+'"></i>'+esc(p[0])+' <b>'+money(p[1])+'</b></span>').join('')+'</div><nav>'+tabs.map((s,i)=>'<button data-t="'+i+'" class="'+(i===tab?'on':'')+'">'+s+'</button>').join('')+'</nav><div id="body"></div>';
+ document.querySelector('nav').onclick=e=>{if(e.target.dataset.t!=null){tab=+e.target.dataset.t;render()}};
+ $('body').innerHTML=views[tab](c)
+}
+function table(headers,rows){return '<div class="scroll"><table><thead><tr>'+headers.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+const name=m=>'<b>'+esc(m.ad_variant_id)+'</b><small>'+esc(m.region)+' · '+esc(m.delivery_id)+'</small>';
+const views=[
+ c=>'<h3>Recommended rollout</h3><div class="notice">'+esc(c.why)+'</div><details><summary>Client request</summary><p>'+esc(c.question)+'</p></details>'+table(['Ad / market','Outcomes',human(c.goal),'Secondary rate','Limit check'],c.metrics.map(m=>{
+ let s=m.secondary, b=s.interval_95;
+ return [name(m),fmt(m.qualifying_outcomes), (m.primary.unit==='USD'?money(m.primary.value):fmt(m.primary.value))+'<small>'+esc(m.primary.status)+'</small>',(s.value==null?esc(s.status):fmt(s.value)+'%')+'<small>'+(b?b.map(fmt).join('–')+'% CI':'')+'</small>','<b class="'+(s.meets_limit==null?'amber':s.meets_limit?'green':'red')+'">'+(s.meets_limit==null?'Review':s.meets_limit?'Pass':'Fail')+'</b><small>'+esc(s.operator)+' '+s.limit+'%</small>']
+ }))+'<p class="muted">'+human(c.metrics[0]?.secondary.name)+' · 95% Wilson intervals show sampling uncertainty. Limits use observed rates.</p>',
+ c=>'<h3>Qualifying outcomes per $100</h3><p>Estimates use earlier request dates only. A dash means there was too little comparable history.</p>'+table(['Ad','Historical median','Ridge model','Observed'],c.metrics.map(m=>[name(m),fmt(m.baseline),fmt(m.prediction),m.qualifying_outcomes==null||!m.spend_usd?'—':fmt(100*m.qualifying_outcomes/m.spend_usd)]))+'<div class="notice">Rolling backtest · '+data.score.n+' observations<br>Mean absolute error per $100 was <b>'+data.score.baseline+'</b> for the median and <b>'+data.score.model+'</b> for ridge regression. Lower is better.</div><small>Forecasts are diagnostic. No estimate changes the booked split.</small>',
+ c=>c.metrics.map(m=>'<div class="block">'+name(m)+'<p>'+esc(m.copy)+'</p><b>'+esc(m.cta)+'</b><div class="row">'+m.slides.map(a=>'<span><i class="dot" style="background:'+a.dominant+'"></i>'+a.kind+' · brightness '+a.brightness+'/255 · contrast '+a.contrast+(a.interval?' · largest sampled change '+a.interval:'')+'</span>').join('')+'</div>'+(m.segment?'<p>Lowest measured segment retention '+fmt(m.segment.retention*100)+'% from '+m.segment.segment_start_ms/1000+' to '+m.segment.segment_end_ms/1000+'s · '+esc(m.segment.segment_report_id)+'</p>':'')+'</div>').join('')+c.edits.map(e=>'<div class="notice">Proposed edit · '+esc(e.proposed_change)+'</div>').join('')+'<small>Swatches sample the first frame. Pixel measurements cannot confirm product identity or eligibility.</small>',
+ c=>c.tests.map(t=>'<div class="block"><span class="tag">'+esc(t.comparison_id||'Proposed')+'</span><p><b>'+t.arms.map(esc).join(' vs ')+'</b></p><p>'+esc(t.finding||t.decision_rule)+'</p><p>Changed · '+t.varied.map(esc).join(' / ')+'</p><p>Fixed · '+t.held_fixed.map(esc).join(', ')+'</p>'+(t.status==='proposed'?'<p>Test price '+money(t.estimated_cost_usd)+' · Available '+money(t.available_usd)+' · Affordable? '+yes(t.affordable)+'</p><p>Earliest readout '+esc(t.earliest_readout)+' · By deadline? '+yes(t.within_deadline)+'</p><small>'+esc(t.timing_assumption)+'</small>':'')+'</div>').join('')||'<p>No completed comparison or proposed experiment recorded for this request.</p>',
+ c=>'<details><summary>Campaign brief</summary><pre>'+esc(c.brief)+'</pre></details><p>'+esc(c.question)+'</p>'+table(['Source','Evidence'],c.refs.map(r=>[esc(r.source_id),esc(r.detail)]))
+];
+$('export').onclick=()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:'application/json'}));link.download=current.id+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)};
+filter();
+</script></html>
