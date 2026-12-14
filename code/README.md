@@ -1,20 +1,37 @@
-# Campaign planner for HackerRank Orchestrate
+# Campaign Studio methodology
 
-This offline baseline is independent of the synthetic retail demo in the repository root. Extract the December 2026 archive locally and place its original dataset/ beside code/. Keep all supplied inputs unchanged. Python 3.10+ with SQLite is sufficient.
+Run commands from the repository root. See the [project setup](../README.md) for dependencies.
 
-Run from the project root.
+| Component | Function |
+| --- | --- |
+| main.py | Reads eight SQLite databases in read-only mode and writes output.csv |
+| experiments.py | Computes Wilson intervals, suggests controlled edits and checks cost and timing |
+| media.py | Samples video and measures image properties, including carousel slides |
+| forecast.py | Compares ridge regression and the historical median on later dates |
+| studio.py | Joins decisions to briefs, media and segment retention and builds studio.html |
+| agents.py | Assembles four evidence packets and optionally queries a local model |
+| evaluation/main.py | Regenerates sample and scored outputs, checks them and writes evaluation summaries |
 
-```sh
-python3 code/main.py
-python3 code/evaluation/main.py
-```
+## How a decision works
 
-The first command writes output.csv. The second regenerates both sample_output.csv and output.csv, compares the published sample splits by case, checks the scored plans and writes evaluation and usage summaries under code/evaluation/. No API key is needed.
+Join requests to eligible scopes, deliveries and campaign-owned ads. Match each delivery to its own success event and secondary metric. Filter by the evidence cutoff before selecting the latest report. A missing or unsettled rate cannot authorize a placement. Enforce the requested operator using the unrounded percentage. Show a 95% Wilson interval for context where the numerator and denominator define a proportion.
 
-The planner joins eligible placements to campaign ads and deliveries. It uses the latest reported matching outcome and secondary record by the request cutoff. It ranks by outcomes or contribution per dollar for divisible purchases. For recognized signed blocks it floors projected outcomes at the quoted price and selects one feasible booking. Pending results cannot authorize spend. Recommendations are independent scenarios, so do not sum budgets across requests as a portfolio forecast.
+Rank divisible placements by qualifying outcomes per dollar or net contribution per dollar. Apply market ceilings, active ad limits, estimated capacity and remaining budget. For recognized indivisible bookings, project whole outcomes at the signed price and compare feasible blocks. Keep unused funds in reserve. Each request is a separate scenario.
 
-The release run matched ad, scope and spend on 37 published sample plans. All 500 scored rows passed local structural checks covering IDs, JSON arrays, cited report dates, budget conservation, scope eligibility, spending ceilings and recorded secondary passes. Hidden scores are unknown.
+For example, case 71 compares two California ads. Both measured return rates pass the 10% ceiling. The selected version cost $9.94 per qualifying outcome versus $13.45 for the alternative. This observed comparison alone cannot isolate which creative feature caused the difference.
 
-## Limitations
+## Forecast design
 
-This is a deterministic baseline. The brief supplies campaign context. The structured request drives the decision. Text patterns cover selected pricing and minimum-volume instructions. Repeated deliveries are ranked individually. The checks do not independently reconstruct every metric or validate creative reasoning. The CTA suggestion is a generic hypothesis. Image and video interpretation, statistical uncertainty, custom measurement definitions, test costs and scheduling still require work. Do not treat this as a finished competition submission.
+For each request date, train on earlier request dates only. Require 50 training observations overall and three prior observations with the same campaign and event for evaluation. Fit ridge regression to log-transformed outcomes per $100 using one-hot campaign, event, ad, region, channel and media format. Compare on the original scale to the campaign-event median. This is a retrospective comparison across related scenarios. Repeated campaign patterns and different event scales limit generalization to new clients.
+
+## Tests and creative review
+
+Use one planned change per experiment and equal randomization. Where quoted, charge two arms and one setup fee against the lesser of testing allowance and remaining funds. Estimate timing using one delivery day plus the longest observed secondary window. This assumes no extra reporting delay. Missing costs remain unknown.
+
+Videos are sampled at one frame per second for up to 60 frames. The largest adjacent change is a cue for review. Recorded retention comes from separate segment reports. Neither pixel statistics nor text templates validate all inventory requirements, product identities, speech or custom client instructions. Check creative suitability before spending.
+
+## Verification scope
+
+Local evaluation checks coverage, JSON arrays, cited dates, budget conservation, eligibility, limits and the presence of supporting metrics. It checks sample allocations, not free-form reasoning or optimality. Custom qualifiers in prose, conflicting reports, repeated deliveries and test-specific timing can require manual review. Multiple deliveries are ranked individually. The optional model reviews evidence after the calculation. Its outputs are advisory.
+
+The generated dashboard embeds client data and is intended for private use. Rebuild after input changes. The hosted dashboard is a static snapshot. No raw databases, local model or write operations are exposed by the page.
