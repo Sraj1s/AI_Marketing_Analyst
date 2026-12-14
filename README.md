@@ -1,5 +1,7 @@
 # AI Marketing Analyst
 
+**[Try the interactive budget simulator](https://sraj1s.github.io/AI_Marketing_Analyst/)** · Adjust spend and return targets for 180 synthetic ad placements, then download the allocation as CSV. No login or installation required.
+
 A Python and SQLite decision-support project for allocating advertising budgets across markets. It answers three questions. Which placements qualify? How much should each receive? What evidence would justify changing that decision?
 
 **Campaign Studio** lets analysts search 500 historical scenarios from 30 campaigns, inspect source records, compare forecasts, review A/B tests and download individual decisions as JSON. No ad platform is connected. All amounts describe simulated decisions.
